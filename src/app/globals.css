@@ -52,7 +52,8 @@ body {
 .animate-ticker {
   display: inline-flex;
   white-space: nowrap;
-  animation: ticker 35s linear infinite;
+  animation: ticker var(--ticker-duration, 60s) linear infinite;
+  will-change: transform;
 }
 
 .animate-ticker:hover {
@@ -72,7 +73,7 @@ body {
 .animate-filmstrip-marquee {
   display: flex;
   width: max-content;
-  animation: filmstrip-marquee 50s linear infinite;
+  animation: filmstrip-marquee var(--filmstrip-duration, 120s) linear infinite;
   will-change: transform;
 }
 

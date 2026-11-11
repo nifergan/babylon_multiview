@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useTransition, useCallback } from 'react';
+import React, { useEffect, useState, useTransition, useCallback, useRef } from 'react';
 import {
   Globe,
   ShieldAlert,
@@ -131,6 +131,29 @@ export default function MultiviewPage() {
   const [isAutoAdvanceEnabled, setIsAutoAdvanceEnabled] = useState<boolean>(true);
   const [autoAdvanceNotice, setAutoAdvanceNotice] = useState<string | null>(null);
   const [isFilmstripMarquee, setIsFilmstripMarquee] = useState<boolean>(true);
+
+  // Marquee constant speed controls (in pixels per second)
+  const TICKER_SPEED_PX_PER_SEC = 45; // Vitesse constante et lisible pour le texte en haut (45 px/s)
+  const FILMSTRIP_SPEED_PX_PER_SEC = 32; // Vitesse constante et fluide pour les miniatures en bas (32 px/s)
+  const tickerRef = useRef<HTMLDivElement>(null);
+  const filmstripRef = useRef<HTMLDivElement>(null);
+
+  // Calcul dynamique de la durée pour garantir une vitesse de défilement strictement constante du texte
+  useEffect(() => {
+    const updateTickerSpeed = () => {
+      if (tickerRef.current) {
+        const totalWidth = tickerRef.current.scrollWidth;
+        const distance = totalWidth / 2;
+        const duration = Math.max(15, Math.round(distance / TICKER_SPEED_PX_PER_SEC));
+        tickerRef.current.style.setProperty('--ticker-duration', `${duration}s`);
+      }
+    };
+
+    updateTickerSpeed();
+    const observer = new ResizeObserver(updateTickerSpeed);
+    if (tickerRef.current) observer.observe(tickerRef.current);
+    return () => observer.disconnect();
+  }, [allStreams]);
 
   // Zen & Favorites & History State
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
@@ -321,6 +344,23 @@ export default function MultiviewPage() {
     );
   });
 
+  // Calcul dynamique de la durée pour garantir une vitesse de défilement strictement constante des miniatures
+  useEffect(() => {
+    const updateFilmstripSpeed = () => {
+      if (filmstripRef.current) {
+        const totalWidth = filmstripRef.current.scrollWidth;
+        const distance = totalWidth / 2;
+        const duration = Math.max(15, Math.round(distance / FILMSTRIP_SPEED_PX_PER_SEC));
+        filmstripRef.current.style.setProperty('--filmstrip-duration', `${duration}s`);
+      }
+    };
+
+    updateFilmstripSpeed();
+    const observer = new ResizeObserver(updateFilmstripSpeed);
+    if (filmstripRef.current) observer.observe(filmstripRef.current);
+    return () => observer.disconnect();
+  }, [filteredStreams, isFilmstripMarquee]);
+
   // Keyboard Shortcuts: Full AZERTY & QWERTY compatibility + Generic Navigation Keys
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -499,27 +539,62 @@ export default function MultiviewPage() {
               {t.tickerTag}
             </div>
             <div className="overflow-hidden relative whitespace-nowrap flex-1 mask-linear">
-              <div className="animate-ticker text-zinc-300 text-xs tracking-wide inline-flex gap-8">
-                <span>[RADAR 1H] {t.tickerIntro}</span>
-                <span>•</span>
-                <span>{t.tickerCycle}</span>
-                <span>•</span>
-                {allStreams.map((s, idx) => (
-                  <span key={s.id || idx} className="text-zinc-300">
-                    <span
-                      className={
-                        s.platform === 'twitch'
-                          ? 'text-purple-400 font-bold'
-                          : 'text-red-400 font-bold'
-                      }
-                    >
-                      [{s.platform.toUpperCase()}] {s.publishedAt ? `[${s.publishedAt}]` : ''} 0{idx + 1}:
-                    </span>{' '}
-                    <span className="text-zinc-100 font-semibold">{s.channelTitle}</span> - {s.title.substring(0, 52)}...
-                  </span>
-                ))}
-                <span>•</span>
-                <span>{t.tickerContinuous}</span>
+              <div
+                ref={tickerRef}
+                style={{
+                  '--ticker-duration': `${Math.max(25, Math.round((Math.min(allStreams.length, 50) * 350) / TICKER_SPEED_PX_PER_SEC))}s`,
+                } as React.CSSProperties}
+                className="animate-ticker text-zinc-300 text-xs tracking-wide inline-flex gap-8"
+              >
+                {/* Premier cycle de défilement */}
+                <div className="inline-flex items-center gap-6 shrink-0">
+                  <span>[RADAR 1H] {t.tickerIntro}</span>
+                  <span>•</span>
+                  <span>{t.tickerCycle}</span>
+                  <span>•</span>
+                  {allStreams.slice(0, 50).map((s, idx) => (
+                    <span key={`ticker-a-${s.id}-${idx}`} className="text-zinc-300">
+                      <span
+                        className={
+                          s.platform === 'twitch'
+                            ? 'text-purple-400 font-bold'
+                            : 'text-red-400 font-bold'
+                        }
+                      >
+                        [{s.platform.toUpperCase()}] {s.publishedAt ? `[${s.publishedAt}]` : ''} 0{idx + 1}:
+                      </span>{' '}
+                      <span className="text-zinc-100 font-semibold">{s.channelTitle}</span> - {s.title.substring(0, 52)}...
+                      <span className="text-zinc-600 font-bold ml-4">•</span>
+                    </span>
+                  ))}
+                  <span>{t.tickerContinuous}</span>
+                  <span className="text-zinc-600 font-bold">•</span>
+                </div>
+
+                {/* Deuxième cycle identique pour un raccord infini 100% continu et fluide */}
+                <div className="inline-flex items-center gap-6 shrink-0" aria-hidden="true">
+                  <span>[RADAR 1H] {t.tickerIntro}</span>
+                  <span>•</span>
+                  <span>{t.tickerCycle}</span>
+                  <span>•</span>
+                  {allStreams.slice(0, 50).map((s, idx) => (
+                    <span key={`ticker-b-${s.id}-${idx}`} className="text-zinc-300">
+                      <span
+                        className={
+                          s.platform === 'twitch'
+                            ? 'text-purple-400 font-bold'
+                            : 'text-red-400 font-bold'
+                        }
+                      >
+                        [{s.platform.toUpperCase()}] {s.publishedAt ? `[${s.publishedAt}]` : ''} 0{idx + 1}:
+                      </span>{' '}
+                      <span className="text-zinc-100 font-semibold">{s.channelTitle}</span> - {s.title.substring(0, 52)}...
+                      <span className="text-zinc-600 font-bold ml-4">•</span>
+                    </span>
+                  ))}
+                  <span>{t.tickerContinuous}</span>
+                  <span className="text-zinc-600 font-bold">•</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1181,15 +1256,17 @@ export default function MultiviewPage() {
 
             <div className="flex-1 min-h-0 overflow-hidden relative group/strip pt-1.5 pb-0.5">
               <div
+                ref={filmstripRef}
+                style={{
+                  '--filmstrip-duration': `${Math.max(20, Math.round((filteredStreams.length * 218) / FILMSTRIP_SPEED_PX_PER_SEC))}s`,
+                } as React.CSSProperties}
                 className={`flex items-stretch gap-2.5 h-full ${
                   isFilmstripMarquee ? 'animate-filmstrip-marquee hover:paused' : 'overflow-x-auto w-full'
                 }`}
               >
                 {(filteredStreams.length > 0
                   ? isFilmstripMarquee
-                    ? filteredStreams.length <= 40
-                      ? [...filteredStreams, ...filteredStreams]
-                      : filteredStreams
+                    ? [...filteredStreams, ...filteredStreams]
                     : filteredStreams
                   : []
                 ).map((stream, idx) => {
