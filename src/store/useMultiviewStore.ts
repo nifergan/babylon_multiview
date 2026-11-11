@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { LiveStream, CategoryId } from '@/types/stream';
 
+export type LayoutMode = 'asymmetric' | 'quad' | 'hero';
+
 interface MultiviewStore {
   activeCategory: CategoryId;
   allStreams: LiveStream[];
@@ -11,12 +13,17 @@ interface MultiviewStore {
   error: string | null;
   volume: number;
   isMuted: boolean;
+  layoutMode: LayoutMode;
+  isScanlinesEnabled: boolean;
 
   setCategory: (category: CategoryId) => void;
   setStreams: (streams: LiveStream[]) => void;
   promoteToFocus: (streamId: string) => void;
   toggleMute: () => void;
   setVolume: (volume: number) => void;
+  setLayoutMode: (mode: LayoutMode) => void;
+  toggleScanlines: () => void;
+  addCustomStream: (stream: LiveStream) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
 }
@@ -31,6 +38,8 @@ export const useMultiviewStore = create<MultiviewStore>((set) => ({
   error: null,
   volume: 75,
   isMuted: false,
+  layoutMode: 'asymmetric',
+  isScanlinesEnabled: true,
 
   setCategory: (category) => set({ activeCategory: category }),
 
@@ -72,6 +81,28 @@ export const useMultiviewStore = create<MultiviewStore>((set) => ({
 
   toggleMute: () => set((state) => ({ isMuted: !state.isMuted })),
   setVolume: (volume) => set({ volume }),
+  setLayoutMode: (layoutMode) => set({ layoutMode }),
+  toggleScanlines: () => set((state) => ({ isScanlinesEnabled: !state.isScanlinesEnabled })),
+
+  addCustomStream: (customStream) =>
+    set((state) => {
+      const existing = state.allStreams.find((s) => s.id === customStream.id);
+      const updatedAll = existing
+        ? state.allStreams
+        : [customStream, ...state.allStreams];
+
+      const previousFocus = state.focusedStreamId;
+      const nextSecondaries = previousFocus
+        ? [previousFocus, ...state.secondaryStreamIds.filter((id) => id !== customStream.id)].slice(0, 3)
+        : state.secondaryStreamIds;
+
+      return {
+        allStreams: updatedAll,
+        focusedStreamId: customStream.id,
+        secondaryStreamIds: nextSecondaries,
+      };
+    }),
+
   setLoading: (loading) => set({ isLoading: loading }),
   setError: (error) => set({ error }),
 }));

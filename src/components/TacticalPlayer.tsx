@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, Maximize2, Radio } from 'lucide-react';
+import { Volume2, VolumeX, Maximize2, Radio, Crosshair } from 'lucide-react';
 import { useMultiviewStore } from '@/store/useMultiviewStore';
 
 interface TacticalPlayerProps {
@@ -12,6 +12,7 @@ interface TacticalPlayerProps {
   channel?: string;
   viewers?: number;
   badge?: string;
+  keyHint?: string;
 }
 
 export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
@@ -22,8 +23,10 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
   channel,
   viewers,
   badge,
+  keyHint,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const { isMuted, volume, toggleMute } = useMultiviewStore();
   const [isHovered, setIsHovered] = useState(false);
 
@@ -76,8 +79,19 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
     };
   }, [isFocus, videoId, isMuted, volume]);
 
+  const toggleFullscreen = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!containerRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      containerRef.current.requestFullscreen().catch(() => {});
+    }
+  };
+
   return (
     <div
+      ref={containerRef}
       onClick={!isFocus ? onPromote : undefined}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -91,10 +105,10 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
       }`}
     >
       {/* Corner Brackets Tactical HUD Decor */}
-      <div className="pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-red-500/70 z-20" />
-      <div className="pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-red-500/70 z-20" />
-      <div className="pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-red-500/70 z-20" />
-      <div className="pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-red-500/70 z-20" />
+      <div className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-red-500/80 z-20" />
+      <div className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-red-500/80 z-20" />
+      <div className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-red-500/80 z-20" />
+      <div className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-red-500/80 z-20" />
 
       {/* Embedded YouTube Iframe */}
       <iframe
@@ -102,13 +116,13 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
         src={embedUrl.toString()}
         title={title || `tactical-player-${videoId}`}
         className="w-full h-full pointer-events-auto border-0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
         loading="lazy"
       />
 
       {/* TOP HUD BAR */}
       <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none z-20">
-        <div className="flex items-center gap-1.5 bg-black/80 backdrop-blur-sm border border-zinc-800/80 px-2 py-0.5 rounded text-[10px] font-mono tracking-wider font-semibold">
+        <div className="flex items-center gap-1.5 bg-black/85 backdrop-blur-sm border border-zinc-800 px-2 py-0.5 rounded text-[10px] font-mono tracking-wider font-semibold">
           <span className="flex h-2 w-2 relative">
             <span
               className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
@@ -129,13 +143,28 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
               {badge}
             </span>
           )}
+          {keyHint && (
+            <span className="text-amber-400 bg-amber-950/60 border border-amber-600/60 text-[9px] px-1 py-0.2 rounded font-mono ml-1">
+              KEY {keyHint}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Quality Indicator */}
-          <span className="bg-black/80 backdrop-blur-sm border border-zinc-800 text-[9px] font-mono px-1.5 py-0.5 rounded text-zinc-400 font-medium">
+          <span className="bg-black/85 backdrop-blur-sm border border-zinc-800 text-[9px] font-mono px-1.5 py-0.5 rounded text-zinc-400 font-medium">
             {isFocus ? '1080P // HI-RES' : '144P // LOW-BW'}
           </span>
+
+          {/* Audio VU Indicator for Focus Stream */}
+          {isFocus && !isMuted && (
+            <div className="flex items-center gap-0.5 bg-black/85 border border-zinc-800 px-1.5 py-1 rounded h-5">
+              <span className="w-0.5 h-2 bg-green-500 animate-pulse" />
+              <span className="w-0.5 h-3 bg-green-400 animate-ping" />
+              <span className="w-0.5 h-2.5 bg-amber-400 animate-pulse" />
+              <span className="w-0.5 h-1.5 bg-red-500 animate-ping" />
+            </div>
+          )}
 
           {/* Quick Mute indicator / toggle for focus stream */}
           {isFocus && (
@@ -145,11 +174,23 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
                 e.stopPropagation();
                 toggleMute();
               }}
-              className="pointer-events-auto bg-black/80 hover:bg-red-950/80 border border-red-600/60 text-red-400 px-1.5 py-0.5 rounded text-[10px] font-mono flex items-center gap-1 transition-colors"
-              title={isMuted ? 'Unmute master feed' : 'Mute master feed'}
+              className="pointer-events-auto bg-black/85 hover:bg-red-950/80 border border-red-600/70 text-red-400 px-1.5 py-0.5 rounded text-[10px] font-mono flex items-center gap-1 transition-colors"
+              title={isMuted ? 'Unmute master feed (Press M)' : 'Mute master feed (Press M)'}
             >
               {isMuted ? <VolumeX className="w-3 h-3 text-red-400" /> : <Volume2 className="w-3 h-3 text-green-400" />}
               <span>{isMuted ? 'MUTED' : `${volume}%`}</span>
+            </button>
+          )}
+
+          {/* Fullscreen Button */}
+          {isFocus && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="pointer-events-auto bg-black/85 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-white p-1 rounded transition-colors"
+              title="Toggle Fullscreen"
+            >
+              <Maximize2 className="w-3 h-3" />
             </button>
           )}
         </div>
@@ -179,14 +220,19 @@ export const TacticalPlayer: React.FC<TacticalPlayerProps> = ({
 
       {/* CLICK INTERCEPT OVERLAY FOR PASSIVE MONITOR (Swap to Focus) */}
       {!isFocus && (
-        <div className="absolute inset-0 z-10 bg-transparent hover:bg-red-950/20 transition-all flex items-center justify-center">
+        <div className="absolute inset-0 z-10 bg-transparent hover:bg-red-950/25 transition-all flex items-center justify-center">
           <div
-            className={`transition-all duration-200 pointer-events-none px-3 py-1.5 bg-black/90 border border-red-600 text-red-500 font-mono text-xs font-bold tracking-wider rounded shadow-lg flex items-center gap-1.5 ${
+            className={`transition-all duration-200 pointer-events-none px-3 py-1.5 bg-black/95 border border-red-600 text-red-400 font-mono text-xs font-bold tracking-wider rounded shadow-xl flex items-center gap-2 ${
               isHovered ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
             }`}
           >
-            <Maximize2 className="w-3.5 h-3.5 animate-pulse" />
+            <Crosshair className="w-3.5 h-3.5 animate-spin text-red-500" />
             <span>PROMOTE TO MASTER</span>
+            {keyHint && (
+              <span className="text-[10px] bg-red-950 text-red-300 px-1 py-0.5 rounded border border-red-700/60">
+                [{keyHint}]
+              </span>
+            )}
           </div>
         </div>
       )}

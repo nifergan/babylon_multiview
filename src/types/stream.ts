@@ -8,3 +8,4 @@ export interface LiveStream {
 }
 
 export type CategoryId = 'world' | 'conflict' | 'tech' | 'gaming' | 'space';
+
