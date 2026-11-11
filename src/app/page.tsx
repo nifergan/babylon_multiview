@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useMultiviewStore, LayoutMode } from '@/store/useMultiviewStore';
 import { TacticalPlayer } from '@/components/TacticalPlayer';
-import { CategoryId, LiveStream } from '@/types/stream';
+import { CategoryId, LiveStream, PlatformFilter, StreamPlatform } from '@/types/stream';
 
 interface CategoryItem {
   id: CategoryId;
@@ -34,16 +34,17 @@ interface CategoryItem {
 }
 
 const CATEGORIES: CategoryItem[] = [
-  { id: 'world', label: 'WORLD INTEL', sublabel: 'Global Webcams & Sat Feeds', icon: Globe },
-  { id: 'conflict', label: 'CONFLICT // DEFENSE', sublabel: 'Crisis & Strategic News', icon: ShieldAlert },
-  { id: 'tech', label: 'TECH // CYBER', sublabel: 'Net, AI & Code Broadcasts', icon: Cpu },
-  { id: 'gaming', label: 'GAMING // ESPORTS', sublabel: 'Arena Competitions & Sims', icon: Gamepad2 },
-  { id: 'space', label: 'SPACE // ORBITAL', sublabel: 'ISS Telemetry & Deep Space', icon: Rocket },
+  { id: 'world', label: 'WORLD INTEL', sublabel: 'France 24 & Global Webcams', icon: Globe },
+  { id: 'conflict', label: 'CONFLICT // DEFENSE', sublabel: 'Crises, Sécurité & Géopolitique', icon: ShieldAlert },
+  { id: 'tech', label: 'TECH // CYBER', sublabel: 'Lofi Girl, Code & Synthwave', icon: Cpu },
+  { id: 'gaming', label: 'GAMING // ESPORTS', sublabel: 'OTP LoL, Solary, Gotaga & Sims', icon: Gamepad2 },
+  { id: 'space', label: 'SPACE // ORBITAL', sublabel: 'Starbase SpaceX & NASA TV', icon: Rocket },
 ];
 
 export default function BabylonMultiviewPage() {
   const {
     activeCategory,
+    activePlatform,
     allStreams,
     focusedStreamId,
     secondaryStreamIds,
@@ -53,14 +54,13 @@ export default function BabylonMultiviewPage() {
     volume,
     isMuted,
     layoutMode,
-    isScanlinesEnabled,
     setCategory,
+    setPlatform,
     setStreams,
     promoteToFocus,
     toggleMute,
     setVolume,
     setLayoutMode,
-    toggleScanlines,
     addCustomStream,
     setLoading,
     setError,
@@ -75,6 +75,7 @@ export default function BabylonMultiviewPage() {
   const [customInputUrl, setCustomInputUrl] = useState('');
   const [customTitle, setCustomTitle] = useState('');
   const [customChannel, setCustomChannel] = useState('');
+  const [customPlatform, setCustomPlatform] = useState<StreamPlatform>('youtube');
   const [customError, setCustomError] = useState('');
 
   // Keyboard shortcut hints modal
@@ -91,14 +92,14 @@ export default function BabylonMultiviewPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch streams when active category changes
+  // Fetch streams when active category or platform changes
   useEffect(() => {
     let isCancelled = false;
     const timer = setTimeout(async () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/streams?category=${activeCategory}`);
+        const res = await fetch(`/api/streams?category=${activeCategory}&platform=${activePlatform}`);
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const data = await res.json();
         if (!isCancelled) {
@@ -109,7 +110,7 @@ export default function BabylonMultiviewPage() {
         }
       } catch (err: unknown) {
         if (!isCancelled) {
-          const msg = err instanceof Error ? err.message : 'Unknown network failure';
+          const msg = err instanceof Error ? err.message : 'Échec de connexion réseau';
           setError(msg);
         }
       } finally {
@@ -123,13 +124,13 @@ export default function BabylonMultiviewPage() {
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [activeCategory, setError, setLoading, setStreams]);
+  }, [activeCategory, activePlatform, setError, setLoading, setStreams]);
 
   const handleManualRefresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/streams?category=${activeCategory}`);
+      const res = await fetch(`/api/streams?category=${activeCategory}&platform=${activePlatform}`);
       if (!res.ok) throw new Error(`HTTP error ${res.status}`);
       const data = await res.json();
       setSourceType(data.source || 'LIVE');
@@ -137,12 +138,12 @@ export default function BabylonMultiviewPage() {
         setStreams(data.streams);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unknown network failure';
+      const msg = err instanceof Error ? err.message : 'Échec de connexion réseau';
       setError(msg);
     } finally {
       setLoading(false);
     }
-  }, [activeCategory, setError, setLoading, setStreams]);
+  }, [activeCategory, activePlatform, setError, setLoading, setStreams]);
 
   // Resolve stream objects
   const focusedStream = allStreams.find((s) => s.id === focusedStreamId) || allStreams[0];
@@ -156,7 +157,6 @@ export default function BabylonMultiviewPage() {
   // Tactical Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in an input
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
@@ -171,8 +171,6 @@ export default function BabylonMultiviewPage() {
         toggleMute();
       } else if (e.key.toLowerCase() === 'r') {
         handleManualRefresh();
-      } else if (e.key.toLowerCase() === 'c') {
-        toggleScanlines();
       } else if (e.key.toLowerCase() === 'l') {
         const modes: LayoutMode[] = ['asymmetric', 'quad', 'hero'];
         const nextIdx = (modes.indexOf(layoutMode) + 1) % modes.length;
@@ -184,34 +182,56 @@ export default function BabylonMultiviewPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [secondaryStreams, promoteToFocus, toggleMute, handleManualRefresh, toggleScanlines, layoutMode, setLayoutMode]);
+  }, [secondaryStreams, promoteToFocus, toggleMute, handleManualRefresh, layoutMode, setLayoutMode]);
 
-  // Extract YouTube Video ID from URL or input
-  const parseYouTubeId = (input: string): string | null => {
+  // Extract ID from input and detect platform
+  const parseTargetInput = (input: string): { id: string; platform: StreamPlatform } | null => {
     const cleaned = input.trim();
     if (!cleaned) return null;
-    if (/^[a-zA-Z0-9_-]{11}$/.test(cleaned)) return cleaned;
 
-    const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i;
-    const match = cleaned.match(regex);
-    return match ? match[1] : null;
+    // Check Twitch URL
+    const twitchMatch = cleaned.match(/(?:twitch\.tv\/)([a-zA-Z0-9_]{3,25})/i);
+    if (twitchMatch) {
+      return { id: twitchMatch[1].toLowerCase(), platform: 'twitch' };
+    }
+
+    // Check YouTube URL or 11-char ID
+    const ytMatch = cleaned.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
+    if (ytMatch) {
+      return { id: ytMatch[1], platform: 'youtube' };
+    }
+
+    if (/^[a-zA-Z0-9_-]{11}$/.test(cleaned)) {
+      return { id: cleaned, platform: 'youtube' };
+    }
+
+    // Raw Twitch channel name if selected
+    if (/^[a-zA-Z0-9_]{3,25}$/.test(cleaned) && customPlatform === 'twitch') {
+      return { id: cleaned.toLowerCase(), platform: 'twitch' };
+    }
+
+    return null;
   };
 
   const handleAddCustomStream = (e: React.FormEvent) => {
     e.preventDefault();
-    const videoId = parseYouTubeId(customInputUrl);
-    if (!videoId) {
-      setCustomError('Invalid YouTube URL or 11-char Video ID format.');
+    const result = parseTargetInput(customInputUrl);
+    if (!result) {
+      setCustomError('Veuillez entrer une URL valide (YouTube ou Twitch) ou un identifiant de chaîne.');
       return;
     }
 
     const newStream: LiveStream = {
-      id: videoId,
-      title: customTitle.trim() || `Tactical Target [${videoId}]`,
-      channelTitle: customChannel.trim() || 'Custom Feed Dispatch',
-      viewers: Math.floor(Math.random() * 3000) + 500,
-      thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+      id: result.id,
+      title: customTitle.trim() || `Flux Cible [${result.id}]`,
+      channelTitle: customChannel.trim() || (result.platform === 'twitch' ? `Twitch / ${result.id}` : 'YouTube Target'),
+      viewers: Math.floor(Math.random() * 5000) + 1000,
+      thumbnailUrl:
+        result.platform === 'twitch'
+          ? `https://static-cdn.jtvnw.net/previews-ttv/live_user_${result.id}-640x360.jpg`
+          : `https://img.youtube.com/vi/${result.id}/hqdefault.jpg`,
       category: activeCategory,
+      platform: result.platform,
     };
 
     addCustomStream(newStream);
@@ -224,11 +244,6 @@ export default function BabylonMultiviewPage() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0a0a0c] text-zinc-200 select-none font-mono relative">
-      {/* Dynamic CRT Scanlines Layer */}
-      {isScanlinesEnabled && (
-        <div className="fixed inset-0 crt-overlay z-50 pointer-events-none opacity-40" />
-      )}
-
       {/* 1. TOP TACTICAL TICKER BAR (Bande défilante rouge bordeaux/chrome) */}
       <header className="flex-none bg-gradient-to-r from-[#1f090d] via-[#120a10] to-[#0c0d14] border-b border-red-950/80 px-3 py-1 flex items-center justify-between text-[11px] z-30">
         <div className="flex items-center gap-3 overflow-hidden flex-1 mr-4">
@@ -238,18 +253,20 @@ export default function BabylonMultiviewPage() {
           </div>
           <div className="overflow-hidden relative whitespace-nowrap flex-1 mask-linear">
             <div className="animate-ticker text-zinc-300 text-[10px] tracking-wide inline-flex gap-8">
-              <span>[SECURE SATCOM] UPLINK LEVEL-4 ACTIVE // CRYPTO-KEY: VALIDATED</span>
+              <span>[RECON TACTIQUE] FRANCE 24 &bull; OTP LOL &bull; STARBASE &bull; LOFI GIRL ACTIVE</span>
               <span>•</span>
-              <span>GEO-STATIONARY ORBITAL GRID: NOMINAL // ZERO PACKET LOSS</span>
+              <span>GEO-GRID: NOMINAL // YOUTUBE &amp; TWITCH DUAL STREAMING ENGINE</span>
               <span>•</span>
               {allStreams.map((s, idx) => (
                 <span key={s.id || idx} className="text-zinc-300">
-                  <span className="text-red-400 font-semibold">FEED-0{idx + 1}:</span>{' '}
+                  <span className={s.platform === 'twitch' ? 'text-purple-400 font-semibold' : 'text-red-400 font-semibold'}>
+                    [{s.platform === 'twitch' ? 'TWITCH' : 'YT'}] FEED-0{idx + 1}:
+                  </span>{' '}
                   <span className="text-zinc-100">{s.channelTitle}</span> - {s.title.substring(0, 45)}...
                 </span>
               ))}
               <span>•</span>
-              <span>[BABYLON DEFENSE DIRECTIVE] SURVEILLANCE MATRIX IN PROGRESS</span>
+              <span>[BABYLON MULTILIVE] MATRIX OPERATIONAL // ZERO LOSS</span>
             </div>
           </div>
         </div>
@@ -273,20 +290,46 @@ export default function BabylonMultiviewPage() {
               <h1 className="text-sm font-extrabold tracking-widest text-zinc-100 flex items-center gap-2">
                 BABYLON TACTICAL MULTIVIEW
                 <span className="text-[9px] font-semibold bg-red-600/20 text-red-400 border border-red-600/50 px-1.5 py-0.2 rounded uppercase">
-                  MIL-OSD v4.2
+                  MIL-OSD v4.3
                 </span>
               </h1>
               <p className="text-[10px] text-zinc-500 tracking-wider">
-                TACTICAL MULTI-FEED YOUTUBE SURVEILLANCE &amp; RECON DISPATCH
+                SURVEILLANCE VIDÉO TACTIQUE &bull; YOUTUBE LIVE &amp; TWITCH
               </p>
             </div>
           </div>
         </div>
 
-        {/* Tactical Layout & Quick Controls */}
+        {/* Tactical Platform Switcher, Layout & Quick Controls */}
         <div className="flex items-center gap-3 text-xs">
+          {/* PLATFORM SWITCHER (YouTube / Twitch / All) */}
+          <div className="flex items-center bg-black/80 border border-zinc-800 rounded p-0.5">
+            {(['all', 'youtube', 'twitch'] as PlatformFilter[]).map((p) => {
+              const isActive = activePlatform === p;
+              const label = p === 'all' ? 'TOUS' : p === 'youtube' ? 'YOUTUBE' : 'TWITCH';
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPlatform(p)}
+                  className={`px-2 py-1 rounded text-[10px] font-bold transition-all ${
+                    isActive
+                      ? p === 'twitch'
+                        ? 'bg-purple-900/80 text-purple-200 border border-purple-500/70 shadow-[0_0_10px_rgba(168,85,247,0.3)]'
+                        : p === 'youtube'
+                        ? 'bg-red-950/80 text-red-300 border border-red-600/70 shadow-[0_0_10px_rgba(220,38,38,0.3)]'
+                        : 'bg-zinc-800 text-zinc-100 border border-zinc-600'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Layout Mode Selector */}
-          <div className="flex items-center bg-black/70 border border-zinc-800 rounded p-0.5">
+          <div className="flex items-center bg-black/80 border border-zinc-800 rounded p-0.5">
             <button
               type="button"
               onClick={() => setLayoutMode('asymmetric')}
@@ -295,7 +338,7 @@ export default function BabylonMultiviewPage() {
                   ? 'bg-red-950/80 text-red-400 border border-red-700/60'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
-              title="1+3 Asymmetric Mosaic (Default Babylon layout)"
+              title="Mosaïque Asymétrique 1+3"
             >
               <LayoutGrid className="w-3 h-3" />
               <span>1+3 MOSAIC</span>
@@ -308,7 +351,7 @@ export default function BabylonMultiviewPage() {
                   ? 'bg-red-950/80 text-red-400 border border-red-700/60'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
-              title="2x2 Quad Monitor Matrix"
+              title="Grille Quad 2x2"
             >
               <Tv className="w-3 h-3" />
               <span>QUAD 2x2</span>
@@ -321,7 +364,7 @@ export default function BabylonMultiviewPage() {
                   ? 'bg-red-950/80 text-red-400 border border-red-700/60'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
-              title="Maximized Hero Focus"
+              title="Focus Hero Agrandie"
             >
               <MonitorPlay className="w-3 h-3" />
               <span>FULL HERO</span>
@@ -332,20 +375,20 @@ export default function BabylonMultiviewPage() {
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-1 bg-red-950/50 hover:bg-red-900/60 border border-red-600/60 text-red-400 px-2.5 py-1 rounded text-[11px] font-semibold transition-all"
-            title="Deploy custom YouTube Live target"
+            className="flex items-center gap-1 bg-red-950/60 hover:bg-red-900/70 border border-red-600/70 text-red-400 px-2.5 py-1 rounded text-[11px] font-semibold transition-all"
+            title="Ajouter un live YouTube ou Twitch personnalisé"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>ADD TARGET</span>
+            <span>+ ADD TARGET</span>
           </button>
 
           {/* Master Audio Controls */}
-          <div className="flex items-center gap-2 bg-black/70 border border-zinc-800 px-2.5 py-1 rounded">
+          <div className="flex items-center gap-2 bg-black/80 border border-zinc-800 px-2.5 py-1 rounded">
             <button
               type="button"
               onClick={toggleMute}
               className="flex items-center gap-1 text-zinc-300 hover:text-red-400 transition-colors"
-              title={isMuted ? 'Unmute Master Focus Feed (Press M)' : 'Mute Master Focus Feed (Press M)'}
+              title={isMuted ? 'Rétablir le son (Touche M)' : 'Couper le son (Touche M)'}
             >
               {isMuted ? (
                 <VolumeX className="w-3.5 h-3.5 text-red-500" />
@@ -375,7 +418,7 @@ export default function BabylonMultiviewPage() {
             onClick={handleManualRefresh}
             disabled={isLoading}
             className="flex items-center gap-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-red-600/60 px-2.5 py-1 rounded text-zinc-200 transition-all text-[11px] font-semibold disabled:opacity-50"
-            title="Refresh active feeds (Press R)"
+            title="Actualiser les flux (Touche R)"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-red-500' : 'text-zinc-400'}`} />
             <span>{isLoading ? 'SYNC...' : 'REFRESH'}</span>
@@ -385,8 +428,8 @@ export default function BabylonMultiviewPage() {
           <button
             type="button"
             onClick={() => setIsHelpOpen(true)}
-            className="bg-black/70 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 p-1 rounded"
-            title="Tactical Keyboard Controls"
+            className="bg-black/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 p-1 rounded"
+            title="Raccourcis clavier"
           >
             <Keyboard className="w-3.5 h-3.5" />
           </button>
@@ -400,7 +443,7 @@ export default function BabylonMultiviewPage() {
           <div className="space-y-4">
             <div className="px-2 pt-1 pb-0">
               <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest flex items-center gap-1.5">
-                <Layers className="w-3 h-3 text-red-500" /> SECTORS / TARGETS
+                <Layers className="w-3 h-3 text-red-500" /> SECTEURS D&apos;OBSERVATION
               </span>
             </div>
 
@@ -459,24 +502,16 @@ export default function BabylonMultiviewPage() {
                 <span className="text-zinc-200 font-bold uppercase">{layoutMode}</span>
               </div>
               <div className="flex items-center justify-between text-zinc-400">
-                <span>LATENCY</span>
-                <span className="text-green-400 font-bold">18 MS</span>
+                <span>PLATEFORME</span>
+                <span className="text-amber-400 font-bold uppercase">{activePlatform}</span>
               </div>
               <div className="flex items-center justify-between text-zinc-400">
-                <span>BUFFER STATUS</span>
-                <span className="text-cyan-400 font-bold">OPTIMAL</span>
+                <span>ZONE ACTIVE</span>
+                <span className="text-green-400 font-bold">FRANCE / GLOBAL</span>
               </div>
               <div className="flex items-center justify-between text-zinc-400">
-                <span>CRT SCANLINES</span>
-                <button
-                  type="button"
-                  onClick={toggleScanlines}
-                  className={`text-[9px] px-1 py-0.2 rounded font-bold ${
-                    isScanlinesEnabled ? 'text-green-400 bg-green-950/60' : 'text-zinc-500 bg-zinc-900'
-                  }`}
-                >
-                  {isScanlinesEnabled ? 'ACTIVE' : 'OFF'}
-                </button>
+                <span>AFFICHAGE</span>
+                <span className="text-cyan-400 font-bold">CRISP CLEAR</span>
               </div>
             </div>
 
@@ -490,7 +525,7 @@ export default function BabylonMultiviewPage() {
         <main className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#0a0a0c] p-2 gap-2">
           {error && (
             <div className="flex-none bg-red-950/80 border border-red-600 text-red-200 text-xs px-3 py-1.5 rounded flex items-center justify-between">
-              <span>ALERT // STREAM INGESTION ANOMALY: {error} (REVERTING TO FALLBACK MATRIX)</span>
+              <span>ALERT // ANOMALIE D&apos;INGESTION: {error} (REPLI SUR LA MATRICE LOCALE)</span>
               <button
                 type="button"
                 onClick={() => setError(null)}
@@ -519,13 +554,14 @@ export default function BabylonMultiviewPage() {
                         viewers={stream.viewers}
                         badge={`MONITOR 0${idx + 1}`}
                         keyHint={`${idx + 1}`}
+                        platform={stream.platform}
                       />
                     </div>
                   ))
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center border border-dashed border-zinc-800 text-zinc-600 text-xs">
                     <Activity className="w-6 h-6 mb-2 animate-pulse text-zinc-700" />
-                    <span>AWAITING SECONDARY FEEDS...</span>
+                    <span>SYNCHRONISATION DES MONITEURS...</span>
                   </div>
                 )}
               </section>
@@ -541,11 +577,12 @@ export default function BabylonMultiviewPage() {
                     channel={focusedStream.channelTitle}
                     viewers={focusedStream.viewers}
                     badge="MASTER FEED // ACTIVE"
+                    platform={focusedStream.platform}
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center border border-zinc-800 bg-zinc-950/40 text-zinc-500 text-xs">
                     <Radio className="w-8 h-8 mb-2 animate-ping text-red-600" />
-                    <p className="font-bold text-zinc-300">SEARCHING ACTIVE SATELLITE TRANSPONDER...</p>
+                    <p className="font-bold text-zinc-300">RECHERCHE D&apos;UN TRANSPONDEUR EN DIRECT...</p>
                   </div>
                 )}
               </section>
@@ -565,6 +602,7 @@ export default function BabylonMultiviewPage() {
                     channel={focusedStream.channelTitle}
                     viewers={focusedStream.viewers}
                     badge="QUAD 01 // FOCUS"
+                    platform={focusedStream.platform}
                   />
                 </div>
               )}
@@ -579,6 +617,7 @@ export default function BabylonMultiviewPage() {
                     viewers={stream.viewers}
                     badge={`QUAD 0${idx + 2}`}
                     keyHint={`${idx + 1}`}
+                    platform={stream.platform}
                   />
                 </div>
               ))}
@@ -598,6 +637,7 @@ export default function BabylonMultiviewPage() {
                     channel={focusedStream.channelTitle}
                     viewers={focusedStream.viewers}
                     badge="HERO FOCUS // MAXIMIZED"
+                    platform={focusedStream.platform}
                   />
                 ) : null}
               </section>
@@ -613,6 +653,7 @@ export default function BabylonMultiviewPage() {
                       viewers={stream.viewers}
                       badge={`SUB ${idx + 1}`}
                       keyHint={`${idx + 1}`}
+                      platform={stream.platform}
                     />
                   </div>
                 ))}
@@ -624,10 +665,10 @@ export default function BabylonMultiviewPage() {
           <div className="flex-none h-28 bg-[#0c0c10] border border-zinc-800/90 rounded p-1.5 flex flex-col z-20">
             <div className="flex-none flex items-center justify-between pb-1 px-1 border-b border-zinc-800/60 text-[10px]">
               <span className="text-zinc-400 font-semibold tracking-wider flex items-center gap-1.5 uppercase">
-                <Sliders className="w-3 h-3 text-red-500" /> FILMSTRIP // DISCOVERED SIGNALS ({allStreams.length} TOTAL &bull; {tapeStreams.length} QUEUED)
+                <Sliders className="w-3 h-3 text-red-500" /> FILMSTRIP // FLUX DISPONIBLES ({allStreams.length} TOTAL &bull; {tapeStreams.length} EN ATTENTE)
               </span>
               <span className="text-zinc-500 text-[9px]">
-                CLICK ANY FEED TO PROMOTE TO MASTER FOCUS &bull; KEYS [1-3] SWAP MONITORS
+                CLIQUEZ SUR UN FLUX POUR LE PROMETTRE EN FOCUS &bull; TOUCHES [1-3] POUR ÉCHANGER
               </span>
             </div>
 
@@ -635,6 +676,7 @@ export default function BabylonMultiviewPage() {
               {allStreams.map((stream, idx) => {
                 const isCurrentFocus = stream.id === focusedStreamId;
                 const isSecondary = secondaryStreamIds.includes(stream.id);
+                const isTwitch = stream.platform === 'twitch';
                 return (
                   <button
                     key={stream.id || idx}
@@ -642,7 +684,9 @@ export default function BabylonMultiviewPage() {
                     onClick={() => promoteToFocus(stream.id)}
                     className={`relative flex-none w-44 h-full rounded overflow-hidden border text-left transition-all duration-200 group ${
                       isCurrentFocus
-                        ? 'border-red-500 ring-1 ring-red-500/50 bg-red-950/30'
+                        ? isTwitch
+                          ? 'border-purple-500 ring-1 ring-purple-500/50 bg-purple-950/30'
+                          : 'border-red-500 ring-1 ring-red-500/50 bg-red-950/30'
                         : isSecondary
                         ? 'border-amber-600/70 bg-zinc-900/60 hover:border-red-500'
                         : 'border-zinc-800 bg-zinc-950/80 hover:border-zinc-500'
@@ -654,24 +698,38 @@ export default function BabylonMultiviewPage() {
                       alt={stream.title}
                       className="w-full h-full object-cover opacity-60 group-hover:opacity-90 transition-opacity"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = `https://img.youtube.com/vi/${stream.id}/hqdefault.jpg`;
+                        (e.target as HTMLImageElement).src =
+                          stream.platform === 'twitch'
+                            ? `https://static-cdn.jtvnw.net/previews-ttv/live_user_${stream.id}-640x360.jpg`
+                            : `https://img.youtube.com/vi/${stream.id}/hqdefault.jpg`;
                       }}
                     />
 
                     {/* Gradient Overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent p-1.5 flex flex-col justify-between">
                       <div className="flex items-center justify-between">
-                        <span
-                          className={`text-[8px] font-bold px-1 py-0.2 rounded uppercase ${
-                            isCurrentFocus
-                              ? 'bg-red-600 text-white'
-                              : isSecondary
-                              ? 'bg-amber-600 text-black font-extrabold'
-                              : 'bg-black/70 text-zinc-300'
-                          }`}
-                        >
-                          {isCurrentFocus ? 'FOCUS' : isSecondary ? 'SUB' : `FEED ${idx + 1}`}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`text-[7px] font-extrabold px-1 rounded uppercase ${
+                              isTwitch ? 'bg-purple-900 text-purple-200' : 'bg-red-900 text-red-200'
+                            }`}
+                          >
+                            {isTwitch ? 'TW' : 'YT'}
+                          </span>
+                          <span
+                            className={`text-[8px] font-bold px-1 py-0.2 rounded uppercase ${
+                              isCurrentFocus
+                                ? isTwitch
+                                  ? 'bg-purple-600 text-white'
+                                  : 'bg-red-600 text-white'
+                                : isSecondary
+                                ? 'bg-amber-600 text-black font-extrabold'
+                                : 'bg-black/70 text-zinc-300'
+                            }`}
+                          >
+                            {isCurrentFocus ? 'FOCUS' : isSecondary ? 'SUB' : `FEED ${idx + 1}`}
+                          </span>
+                        </div>
                         <span className="text-[8px] text-zinc-400 bg-black/60 px-1 rounded">
                           {stream.viewers.toLocaleString()}
                         </span>
@@ -694,14 +752,14 @@ export default function BabylonMultiviewPage() {
         </main>
       </div>
 
-      {/* MODAL: ADD CUSTOM YOUTUBE LIVE TARGET */}
+      {/* MODAL: ADD CUSTOM TARGET (YouTube or Twitch) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#101015] border border-red-600/80 rounded max-w-md w-full p-4 shadow-[0_0_40px_rgba(220,38,38,0.3)] font-mono space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
               <div className="flex items-center gap-2 text-red-500 font-bold text-sm">
                 <Plus className="w-4 h-4" />
-                <span>INGEST CUSTOM LIVE TARGET</span>
+                <span>INJECTER UN FLUX (YOUTUBE OU TWITCH)</span>
               </div>
               <button
                 type="button"
@@ -715,12 +773,49 @@ export default function BabylonMultiviewPage() {
             <form onSubmit={handleAddCustomStream} className="space-y-3 text-xs">
               <div>
                 <label className="block text-zinc-400 mb-1 font-semibold uppercase text-[10px]">
-                  YouTube Live URL or Video ID <span className="text-red-500">*</span>
+                  Plateforme cible
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCustomPlatform('youtube')}
+                    className={`flex-1 py-1 rounded text-xs font-bold border transition-colors ${
+                      customPlatform === 'youtube'
+                        ? 'bg-red-950 border-red-600 text-red-400'
+                        : 'bg-black border-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    YOUTUBE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustomPlatform('twitch')}
+                    className={`flex-1 py-1 rounded text-xs font-bold border transition-colors ${
+                      customPlatform === 'twitch'
+                        ? 'bg-purple-950 border-purple-600 text-purple-400'
+                        : 'bg-black border-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    TWITCH
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 mb-1 font-semibold uppercase text-[10px]">
+                  {customPlatform === 'twitch'
+                    ? 'Nom de la chaîne Twitch ou URL'
+                    : 'URL YouTube Live ou identifiant vidéo'}{' '}
+                  <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="https://www.youtube.com/watch?v=... or 11-char ID"
+                  placeholder={
+                    customPlatform === 'twitch'
+                      ? 'ex: otplol_ ou https://twitch.tv/otplol_'
+                      : 'ex: https://youtube.com/watch?v=... ou identifiant'
+                  }
                   value={customInputUrl}
                   onChange={(e) => setCustomInputUrl(e.target.value)}
                   className="w-full bg-black border border-zinc-700 focus:border-red-500 px-3 py-1.5 rounded text-zinc-100 outline-none font-mono"
@@ -729,11 +824,11 @@ export default function BabylonMultiviewPage() {
 
               <div>
                 <label className="block text-zinc-400 mb-1 font-semibold uppercase text-[10px]">
-                  Target Label / Title (Optional)
+                  Titre personnalisé (Optionnel)
                 </label>
                 <input
                   type="text"
-                  placeholder="Tactical Target Feed Title"
+                  placeholder="ex: Surveillance Directe"
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   className="w-full bg-black border border-zinc-700 focus:border-red-500 px-3 py-1.5 rounded text-zinc-100 outline-none font-mono"
@@ -742,11 +837,11 @@ export default function BabylonMultiviewPage() {
 
               <div>
                 <label className="block text-zinc-400 mb-1 font-semibold uppercase text-[10px]">
-                  Channel / Station Name (Optional)
+                  Nom de la chaîne / Station (Optionnel)
                 </label>
                 <input
                   type="text"
-                  placeholder="Channel / Satellite Name"
+                  placeholder="ex: Chaîne Tactique"
                   value={customChannel}
                   onChange={(e) => setCustomChannel(e.target.value)}
                   className="w-full bg-black border border-zinc-700 focus:border-red-500 px-3 py-1.5 rounded text-zinc-100 outline-none font-mono"
@@ -763,14 +858,14 @@ export default function BabylonMultiviewPage() {
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold"
                 >
-                  CANCEL
+                  ANNULER
                 </button>
                 <button
                   type="submit"
                   className="px-3 py-1.5 rounded bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  DEPLOY FEED
+                  DÉPLOYER LA CIBLE
                 </button>
               </div>
             </form>
@@ -784,7 +879,7 @@ export default function BabylonMultiviewPage() {
           <div className="bg-[#101015] border border-zinc-700 rounded max-w-sm w-full p-4 font-mono space-y-3">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
               <span className="text-sm font-bold text-red-500 flex items-center gap-1.5">
-                <Keyboard className="w-4 h-4" /> TACTICAL HOTKEYS
+                <Keyboard className="w-4 h-4" /> RACCOURCIS CLAVIER TACTIQUES
               </span>
               <button
                 type="button"
@@ -797,32 +892,28 @@ export default function BabylonMultiviewPage() {
 
             <div className="space-y-2 text-xs text-zinc-300">
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Promote Monitor 01 to Focus</span>
+                <span>Promouvoir Moniteur 01 en Focus</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">1</kbd>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Promote Monitor 02 to Focus</span>
+                <span>Promouvoir Moniteur 02 en Focus</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">2</kbd>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Promote Monitor 03 to Focus</span>
+                <span>Promouvoir Moniteur 03 en Focus</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">3</kbd>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Toggle Master Audio Mute</span>
+                <span>Couper / Rétablir le Son Master</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">M</kbd>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Refresh Live Feeds</span>
+                <span>Actualiser les Flux en Direct</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">R</kbd>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Cycle Layout (1+3 / Quad / Hero)</span>
+                <span>Changer la Disposition (1+3 / Quad / Hero)</span>
                 <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">L</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1 border-b border-zinc-900">
-                <span>Toggle CRT Scanlines</span>
-                <kbd className="bg-zinc-800 px-2 py-0.5 rounded text-amber-400 font-bold">C</kbd>
               </div>
             </div>
 
@@ -831,7 +922,7 @@ export default function BabylonMultiviewPage() {
               onClick={() => setIsHelpOpen(false)}
               className="w-full mt-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded"
             >
-              CLOSE
+              FERMER
             </button>
           </div>
         </div>

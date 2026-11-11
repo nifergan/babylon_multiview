@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import { LiveStream, CategoryId } from '@/types/stream';
+import { LiveStream, CategoryId, PlatformFilter } from '@/types/stream';
 
 export type LayoutMode = 'asymmetric' | 'quad' | 'hero';
 
 interface MultiviewStore {
   activeCategory: CategoryId;
+  activePlatform: PlatformFilter;
   allStreams: LiveStream[];
   focusedStreamId: string | null;
   secondaryStreamIds: string[];
@@ -14,15 +15,14 @@ interface MultiviewStore {
   volume: number;
   isMuted: boolean;
   layoutMode: LayoutMode;
-  isScanlinesEnabled: boolean;
 
   setCategory: (category: CategoryId) => void;
+  setPlatform: (platform: PlatformFilter) => void;
   setStreams: (streams: LiveStream[]) => void;
   promoteToFocus: (streamId: string) => void;
   toggleMute: () => void;
   setVolume: (volume: number) => void;
   setLayoutMode: (mode: LayoutMode) => void;
-  toggleScanlines: () => void;
   addCustomStream: (stream: LiveStream) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -30,6 +30,7 @@ interface MultiviewStore {
 
 export const useMultiviewStore = create<MultiviewStore>((set) => ({
   activeCategory: 'world',
+  activePlatform: 'all',
   allStreams: [],
   focusedStreamId: null,
   secondaryStreamIds: [],
@@ -39,9 +40,9 @@ export const useMultiviewStore = create<MultiviewStore>((set) => ({
   volume: 75,
   isMuted: false,
   layoutMode: 'asymmetric',
-  isScanlinesEnabled: true,
 
   setCategory: (category) => set({ activeCategory: category }),
+  setPlatform: (platform) => set({ activePlatform: platform }),
 
   setStreams: (streams) => {
     if (!streams.length) return;
@@ -82,7 +83,6 @@ export const useMultiviewStore = create<MultiviewStore>((set) => ({
   toggleMute: () => set((state) => ({ isMuted: !state.isMuted })),
   setVolume: (volume) => set({ volume }),
   setLayoutMode: (layoutMode) => set({ layoutMode }),
-  toggleScanlines: () => set((state) => ({ isScanlinesEnabled: !state.isScanlinesEnabled })),
 
   addCustomStream: (customStream) =>
     set((state) => {

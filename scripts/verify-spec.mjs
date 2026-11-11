@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
-// Test Store Logic
+// Test Store Logic with YouTube & Twitch Multi-Platform Support
 const createStoreModule = async () => {
-  // Simple replica of store logic matching src/store/useMultiviewStore.ts
   let state = {
     activeCategory: 'world',
+    activePlatform: 'all',
     allStreams: [],
     focusedStreamId: null,
     secondaryStreamIds: [],
@@ -13,6 +13,7 @@ const createStoreModule = async () => {
     error: null,
     volume: 75,
     isMuted: false,
+    layoutMode: 'asymmetric',
   };
 
   const set = (updater) => {
@@ -22,6 +23,7 @@ const createStoreModule = async () => {
   const store = {
     getState: () => state,
     setCategory: (category) => set({ activeCategory: category }),
+    setPlatform: (platform) => set({ activePlatform: platform }),
     setStreams: (streams) => {
       if (!streams.length) return;
       set({
@@ -64,51 +66,51 @@ const createStoreModule = async () => {
 };
 
 async function runTests() {
-  console.log('=== RUNNING BABYLON MULTILIVE VERIFICATION SUITE ===');
+  console.log('=== RUNNING BABYLON MULTILIVE VERIFICATION SUITE (FRANCE + TWITCH DUAL ENGINE) ===');
 
   const store = await createStoreModule();
 
   // Test 1: Initial state
   console.log('[TEST 1] Initial state assertions...');
   assert.equal(store.getState().activeCategory, 'world');
+  assert.equal(store.getState().activePlatform, 'all');
   assert.equal(store.getState().volume, 75);
   assert.equal(store.getState().isMuted, false);
   console.log('✓ Initial state OK');
 
-  // Test 2: setStreams
-  console.log('[TEST 2] setStreams loading & layout assignment...');
+  // Test 2: setStreams with both YouTube and Twitch
+  console.log('[TEST 2] setStreams loading & layout assignment with YouTube & Twitch...');
   const testStreams = [
-    { id: 'feed-0', title: 'Feed 0', channelTitle: 'Ch0', viewers: 1000, category: 'world', thumbnailUrl: 'http://img/0.jpg' },
-    { id: 'feed-1', title: 'Feed 1', channelTitle: 'Ch1', viewers: 2000, category: 'world', thumbnailUrl: 'http://img/1.jpg' },
-    { id: 'feed-2', title: 'Feed 2', channelTitle: 'Ch2', viewers: 3000, category: 'world', thumbnailUrl: 'http://img/2.jpg' },
-    { id: 'feed-3', title: 'Feed 3', channelTitle: 'Ch3', viewers: 4000, category: 'world', thumbnailUrl: 'http://img/3.jpg' },
-    { id: 'feed-4', title: 'Feed 4', channelTitle: 'Ch4', viewers: 5000, category: 'world', thumbnailUrl: 'http://img/4.jpg' },
-    { id: 'feed-5', title: 'Feed 5', channelTitle: 'Ch5', viewers: 6000, category: 'world', thumbnailUrl: 'http://img/5.jpg' },
+    { id: 'h3MuIUNCCzI', title: 'France 24 Français', channelTitle: 'France 24', viewers: 18000, category: 'world', platform: 'youtube', thumbnailUrl: 'http://img/1.jpg' },
+    { id: 'otplol_', title: 'OTP LoL France', channelTitle: 'OTP LoL', viewers: 42000, category: 'gaming', platform: 'twitch', thumbnailUrl: 'http://img/2.jpg' },
+    { id: 'solary', title: 'Solary 24/7', channelTitle: 'Solary', viewers: 15000, category: 'gaming', platform: 'twitch', thumbnailUrl: 'http://img/3.jpg' },
+    { id: 'mhJRzQsLZGg', title: 'Starbase Boca Chica Live', channelTitle: 'NASASpaceflight', viewers: 16000, category: 'space', platform: 'youtube', thumbnailUrl: 'http://img/4.jpg' },
+    { id: 'jfKfPfyJRdk', title: 'Lofi Girl France', channelTitle: 'Lofi Girl', viewers: 35000, category: 'tech', platform: 'youtube', thumbnailUrl: 'http://img/5.jpg' },
+    { id: 'artefr', title: 'ARTE France Direct', channelTitle: 'ARTEfr', viewers: 9000, category: 'world', platform: 'twitch', thumbnailUrl: 'http://img/6.jpg' },
   ];
 
   store.setStreams(testStreams);
-  assert.equal(store.getState().focusedStreamId, 'feed-0', 'Focus stream should be stream 0');
-  assert.deepEqual(store.getState().secondaryStreamIds, ['feed-1', 'feed-2', 'feed-3'], 'Secondaries should be streams 1,2,3');
-  assert.deepEqual(store.getState().tapeStreamIds, ['feed-4', 'feed-5'], 'Tape should be streams 4,5');
+  assert.equal(store.getState().focusedStreamId, 'h3MuIUNCCzI', 'Focus stream should be stream 0 (France 24)');
+  assert.deepEqual(store.getState().secondaryStreamIds, ['otplol_', 'solary', 'mhJRzQsLZGg'], 'Secondaries should be streams 1,2,3');
+  assert.deepEqual(store.getState().tapeStreamIds, ['jfKfPfyJRdk', 'artefr'], 'Tape should be streams 4,5');
   console.log('✓ setStreams distribution OK');
 
-  // Test 3: Swap secondary stream into focus
-  console.log('[TEST 3] Hot-Swap: promote secondary feed-2 to focus...');
-  store.promoteToFocus('feed-2');
-  assert.equal(store.getState().focusedStreamId, 'feed-2', 'feed-2 should become focus');
-  assert.deepEqual(store.getState().secondaryStreamIds, ['feed-0', 'feed-1', 'feed-3'], 'Previous focus feed-0 should take feed-2 place in secondaries');
-  assert.deepEqual(store.getState().tapeStreamIds, ['feed-4', 'feed-5'], 'Tape streams should remain unchanged');
-  console.log('✓ Secondary swap OK');
+  // Test 3: Swap Twitch stream into focus
+  console.log('[TEST 3] Hot-Swap: promote Twitch feed otplol_ to focus...');
+  store.promoteToFocus('otplol_');
+  assert.equal(store.getState().focusedStreamId, 'otplol_', 'otplol_ (Twitch) should become focus');
+  assert.deepEqual(store.getState().secondaryStreamIds, ['h3MuIUNCCzI', 'solary', 'mhJRzQsLZGg'], 'Previous focus France 24 should take first place in secondaries');
+  assert.deepEqual(store.getState().tapeStreamIds, ['jfKfPfyJRdk', 'artefr'], 'Tape streams should remain unchanged');
+  console.log('✓ Twitch hot-swap OK');
 
   // Test 4: Swap tape stream into focus
-  console.log('[TEST 4] Hot-Swap: promote tape feed-5 to focus...');
-  store.promoteToFocus('feed-5');
-  assert.equal(store.getState().focusedStreamId, 'feed-5', 'feed-5 should become focus');
-  assert.equal(store.getState().secondaryStreamIds[0], 'feed-2', 'Previous focus feed-2 should move to top of secondaries');
+  console.log('[TEST 4] Hot-Swap: promote tape feed artefr to focus...');
+  store.promoteToFocus('artefr');
+  assert.equal(store.getState().focusedStreamId, 'artefr', 'artefr should become focus');
+  assert.equal(store.getState().secondaryStreamIds[0], 'otplol_', 'Previous focus otplol_ should move to top of secondaries');
   assert.equal(store.getState().secondaryStreamIds.length, 3, 'Secondaries must remain exactly 3');
-  // Pushed out secondary was 'feed-3' and should now be in tape
-  assert.ok(store.getState().tapeStreamIds.includes('feed-3'), 'Pushed out secondary should be transferred to tape');
-  assert.ok(!store.getState().tapeStreamIds.includes('feed-5'), 'Promoted stream should no longer be in tape');
+  assert.ok(store.getState().tapeStreamIds.includes('mhJRzQsLZGg'), 'Pushed out secondary should be transferred to tape');
+  assert.ok(!store.getState().tapeStreamIds.includes('artefr'), 'Promoted stream should no longer be in tape');
   console.log('✓ Tape swap and preservation OK');
 
   // Test 5: Audio safety
@@ -118,8 +120,8 @@ async function runTests() {
   assert.equal(store.getState().isMuted, true, 'Master mute toggled to TRUE');
   store.toggleMute();
   assert.equal(store.getState().isMuted, false, 'Master mute toggled back to FALSE');
-  store.setVolume(50);
-  assert.equal(store.getState().volume, 50, 'Master volume updated to 50%');
+  store.setVolume(60);
+  assert.equal(store.getState().volume, 60, 'Master volume updated to 60%');
   console.log('✓ Audio safety controls OK');
 
   console.log('\n>>> ALL 5 SPECIFICATION TESTS PASSED SUCCESSFULLY! <<<');

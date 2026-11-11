@@ -27,21 +27,6 @@ body {
   user-select: none;
 }
 
-/* CRT Scanlines Overlay */
-.crt-overlay {
-  background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%, 
-    rgba(0, 0, 0, 0.4) 50%
-  ), linear-gradient(
-    90deg,
-    rgba(255, 0, 0, 0.03),
-    rgba(0, 255, 0, 0.01),
-    rgba(0, 255, 0, 0.03)
-  );
-  background-size: 100% 3px, 6px 100%;
-  pointer-events: none;
-}
-
 /* Ticker Animation */
 @keyframes ticker {
   0% {
@@ -69,6 +54,10 @@ body {
 
 .tactical-glow-amber {
   box-shadow: 0 0 15px rgba(245, 158, 11, 0.3);
+}
+
+.tactical-glow-purple {
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.35);
 }
 
 /* Scrollbar Minimal */
