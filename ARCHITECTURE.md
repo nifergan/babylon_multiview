@@ -46,11 +46,11 @@ This document outlines the complete architectural design, technology stack, data
 
 ```mermaid
 flowchart TD
-    A[StreamPlayer Component] -->|Strict IFrame Isolation: event.source === contentWindow| B(Message Filter)
-    B -->|Codes 100/101/150 BEFORE playback starts only| C[useMultiviewStore.removeUnavailableStream]
-    C --> D{Stream in Focus or Already Verified?}
-    D -->|Yes : Total Immunity| E[Preserve and Continue Playing]
-    D -->|No : Secondary replacement| F[Replace secondary monitor via queue tape]
+    A["StreamPlayer Component"] -->|Strict IFrame Isolation| B["Message Filter"]
+    B -->|Fatal codes 100/101/150 before start only| C["removeUnavailableStream"]
+    C --> D{"Stream in Focus or Verified?"}
+    D -->|Yes : Total Immunity| E["Preserve & Continue Playing"]
+    D -->|No : Secondary replacement| F["Replace Secondary Monitor via Queue Tape"]
 ```
 
 In [`src/components/StreamPlayer.tsx`](file:///home/karl/git/multilive/src/components/StreamPlayer.tsx) and [`src/store/useMultiviewStore.ts`](file:///home/karl/git/multilive/src/store/useMultiviewStore.ts):
@@ -84,20 +84,20 @@ To prevent premature cutoffs:
 
 ```mermaid
 flowchart LR
-    subgraph Sources
-        Y[YouTube Atom RSS Feeds]
-        T[Twitch 24/7 Live Streams]
+    subgraph Sources ["Media Sources"]
+        Y["YouTube Atom RSS Feeds"]
+        T["Twitch 24/7 Live Streams"]
     end
 
-    subgraph API Route [/api/streams]
-        P[Category & Country Filter]
-        C[5-Minute Memory Cache]
-        M[Verified Backup Matrix]
+    subgraph ApiRoute ["API Route (/api/streams)"]
+        P["Category & Country Filter"]
+        C["5-Minute Memory Cache"]
+        M["Verified Backup Matrix"]
     end
 
-    subgraph Frontend Studio
-        Z[Zustand Store with Zero-Jump Sync]
-        V[Universal StreamPlayer]
+    subgraph Studio ["Frontend Studio"]
+        Z["Zustand Store with Zero-Jump Sync"]
+        V["Universal StreamPlayer"]
     end
 
     Y --> P
