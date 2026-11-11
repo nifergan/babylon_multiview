@@ -131,21 +131,10 @@ export const useMultiviewStore = create<MultiviewStore>((set, get) => ({
           (usableStreams.some((s) => s.id === currentFocusId) || currentFocusStream)
       );
 
-      // Prioritize verified streams for primary slots
-      const isVerified = (id: string) => {
-        const str = usableStreams.find((s) => s.id === id);
-        return Boolean(str?.verified || state.verifiedStreamIds.includes(id));
-      };
-
-      const sortedUsable = [...usableStreams].sort((a, b) => {
-        const aV = isVerified(a.id) ? 1 : 0;
-        const bV = isVerified(b.id) ? 1 : 0;
-        return bV - aV;
-      });
-
+      // Preserve the dynamic order from the API (dynamic live feeds & round-robin channels first)
       const nextFocusId = hasValidCurrentFocus
         ? currentFocusId!
-        : sortedUsable[0]?.id || usableStreams[0]?.id || null;
+        : usableStreams[0]?.id || null;
 
       // 2. Ensure allStreams contains the currently focused stream and any active secondaries
       const combinedAllStreams = [...usableStreams];
@@ -168,7 +157,7 @@ export const useMultiviewStore = create<MultiviewStore>((set, get) => ({
           !state.unavailableStreamIds.includes(id) &&
           (state.activeCountry === 'ALL' || state.allStreams.find((s) => s.id === id)?.country === state.activeCountry)
       );
-      const candidateNewIds = sortedUsable
+      const candidateNewIds = usableStreams
         .map((s) => s.id)
         .filter((id) => id !== nextFocusId && !existingSecondaries.includes(id));
 
