@@ -1187,7 +1187,9 @@ export default function MultiviewPage() {
               >
                 {(filteredStreams.length > 0
                   ? isFilmstripMarquee
-                    ? [...filteredStreams, ...filteredStreams]
+                    ? filteredStreams.length <= 40
+                      ? [...filteredStreams, ...filteredStreams]
+                      : filteredStreams
                     : filteredStreams
                   : []
                 ).map((stream, idx) => {

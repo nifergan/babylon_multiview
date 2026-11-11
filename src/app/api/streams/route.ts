@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { LiveStream, StreamCategory, StreamCountry, PlatformFilter } from '@/types/stream';
+import { getTwitchStreamsForCategory } from '@/data/twitchCatalog';
 
 interface CacheEntry {
   timestamp: number;
@@ -934,25 +935,10 @@ export async function GET(request: Request) {
     });
   }
 
-  // 1. Filtrage direct si Twitch demandé
+  // 1. Filtrage direct si Twitch demandé (jusqu'à 200 flux certifiés par catégorie)
   if (platform === 'twitch') {
-    let platformStreams = VERIFIED_BACKUP_CATALOG.filter((s) => {
-      const matchesPlatform = s.platform === 'twitch';
-      if (country !== 'ALL') {
-        return matchesPlatform && s.country === country;
-      }
-      return matchesPlatform && (category === 'all' || s.category === category);
-    });
-
-    // Si la catégorie actuelle a moins de 4 streams Twitch, compléter intelligemment avec les meilleurs streams Twitch d'autres catégories
-    if (platformStreams.length < 4) {
-      const moreTwitch = VERIFIED_BACKUP_CATALOG.filter(
-        (s) => s.platform === 'twitch' && !platformStreams.some((p) => p.id === s.id)
-      );
-      platformStreams = [...platformStreams, ...moreTwitch];
-    }
-
-    const result = assignDynamicTimestamps(platformStreams).slice(0, 25);
+    const twitchStreams = getTwitchStreamsForCategory(category, country, 200);
+    const result = assignDynamicTimestamps(twitchStreams);
     memoryCache[cacheKey] = { timestamp: now, data: result };
     return NextResponse.json({
       source: 'twitch_stream_matrix',
@@ -990,22 +976,16 @@ export async function GET(request: Request) {
   // Entrelacer les résultats par chaîne pour une diversité immédiate
   let dynamicLiveVideos: LiveStream[] = interleaveChannels(channelVideoLists);
 
-  // 3. Si plateforme 'all' : injecter les directs Twitch correspondants
+  // 3. Si plateforme 'all' : injecter les directs Twitch correspondants depuis le catalogue exhaustif
   if (platform === 'all') {
     const twitchMatches = assignDynamicTimestamps(
-      VERIFIED_BACKUP_CATALOG.filter((s) => {
-        if (s.platform !== 'twitch') return false;
-        if (country !== 'ALL') {
-          return s.country === country;
-        }
-        return category === 'all' || s.category === category;
-      })
+      getTwitchStreamsForCategory(category, country, 15)
     );
     // Insérer les directs Twitch de façon visible
     dynamicLiveVideos = [...twitchMatches, ...dynamicLiveVideos];
   }
 
-  // 4. Compléter si nécessaire avec la matrice vérifiée de repli pour garantir 20 à 25 flux complets par catégorie
+  // 4. Compléter si nécessaire avec la matrice vérifiée de repli pour garantir 20 à 35 flux complets par catégorie
   const fallbackMatches = assignDynamicTimestamps(
     VERIFIED_BACKUP_CATALOG.filter((s) => {
       const matchesPlatform = platform === 'all' || s.platform === platform;
@@ -1035,8 +1015,9 @@ export async function GET(request: Request) {
     }
   }
 
-  // Renvoyer jusqu'à 25 cibles complètes pour une mosaïque dense et riche
-  const finalOutput = uniqueStreams.slice(0, 25);
+  // Renvoyer jusqu'à 35 flux en mode multi-plateforme / YouTube
+  const maxLimit = 35;
+  const finalOutput = uniqueStreams.slice(0, maxLimit);
   memoryCache[cacheKey] = { timestamp: now, data: finalOutput };
 
   return NextResponse.json({
