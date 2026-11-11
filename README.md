@@ -17,19 +17,28 @@ L'application est **prête à l'emploi immédiatement** (« Zero-Config »). Vou
 ### 1. Prérequis
 
 Assurez-vous d'avoir installé sur votre machine :
-- **Node.js** (version 18 ou supérieure requise, version 20 ou 22 recommandée).
-  *Pour vérifier : tapez `node -v` dans un terminal.*
+- **Node.js** (version 20 ou supérieure requise par Next.js 16, ex: Node 20 ou 22).
+  *Pour vérifier : tapez `node -v` dans un terminal. Si vous utilisez NVM, tapez `nvm use 22 || nvm use 20`.*
 - **npm** (inclus automatiquement avec Node.js).
 - Un navigateur web moderne (Chrome, Firefox, Edge, Brave, etc.).
 
-> **Note utilisateurs Windows / WSL2 :** Le projet fonctionne parfaitement sous WSL2 (Ubuntu) ou directement sous Windows / macOS / Linux.
+> **Note utilisateurs Windows / WSL2 :** Le projet fonctionne sous WSL2 (Ubuntu) ou directement sous Windows / macOS / Linux.
 
 ---
 
 ### 2. Installation & Lancement
 
-Ouvrez un terminal dans le dossier du projet et lancez :
+Vous pouvez lancer l'application en une seule commande via nos scripts automatiques :
 
+**Sous Linux / WSL2 / macOS :**
+```bash
+./start.sh
+```
+
+**Sous Windows :**
+Double-cliquez sur `start.bat` (ou lancez `start.bat` dans un terminal).
+
+**Ou manuellement :**
 ```bash
 # 1. Installer les dépendances
 npm install

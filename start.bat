@@ -7,10 +7,13 @@ echo ==========================================================
 where node >nul 2>nul
 if %errorlevel% neq 0 (
     echo [!] Node.js n'a pas ete detecte.
-    echo [!] Veuillez telecharger et installer Node.js depuis https://nodejs.org
+    echo [!] Veuillez telecharger et installer Node.js v20+ depuis https://nodejs.org
     pause
     exit /b 1
 )
+
+echo [*] Version Node detectee:
+call node -v
 
 if not exist node_modules (
     echo [*] Installation des dependances (npm install)...

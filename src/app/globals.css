@@ -5,13 +5,23 @@
   --foreground: #e4e4e7;
 }
 
-html, body {
+html {
+  background-color: #0a0a0c !important;
+  color: #e4e4e7 !important;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background-color: #0a0a0c;
-  color: #e4e4e7;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #0a0a0c !important;
+  color: #e4e4e7 !important;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
   margin: 0;
   padding: 0;
   user-select: none;
@@ -21,12 +31,12 @@ html, body {
 .crt-overlay {
   background: linear-gradient(
     rgba(18, 16, 16, 0) 50%, 
-    rgba(0, 0, 0, 0.35) 50%
+    rgba(0, 0, 0, 0.4) 50%
   ), linear-gradient(
     90deg,
     rgba(255, 0, 0, 0.03),
     rgba(0, 255, 0, 0.01),
-    rgba(0, 0, 255, 0.03)
+    rgba(0, 255, 0, 0.03)
   );
   background-size: 100% 3px, 6px 100%;
   pointer-events: none;
