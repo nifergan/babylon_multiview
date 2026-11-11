@@ -239,3 +239,4 @@ La conformité avec la spécification a été validée via la suite de tests aut
 | **03** | Hot-Swap instantané secondaire <-> Hero sans perte de position | [`useMultiviewStore.ts`](src/store/useMultiviewStore.ts) |
 | **04** | Promotion depuis le ruban avec conservation des flux éjectés | [`useMultiviewStore.ts`](src/store/useMultiviewStore.ts) |
 | **05** | Audio Safety : Mute/Unmute et niveau de volume unifié | [`TacticalPlayer.tsx`](src/components/TacticalPlayer.tsx) |
+
