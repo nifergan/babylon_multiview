@@ -29,7 +29,7 @@ This document outlines the complete architectural design, technology stack, data
 
 ### Core Principles:
 1. **Global Zero-Scroll Layout**: The application strictly fits within `100vw` and `100vh`, providing a multi-monitor broadcast control room experience without parasitic scrollbars.
-2. **Optimized Dual-Platform Support**: Targeted, high-performance integration of **YouTube** and **Twitch** (with automatic dynamic `parent=...` parameter configuration for Twitch across any hostname, and complete elimination of legacy Dailymotion and raw HLS).
+2. **Optimized Dual-Platform Support**: Targeted, high-performance native integration of **YouTube** and **Twitch** with automatic dynamic `parent=...` parameter configuration across any hostname or environment.
 3. **Once-Verified Persistent Cache**: Once a stream is verified or played successfully, its status is recorded in persistent local storage (`multiview_verified_ids`). It starts instantly without blocking control overlays.
 4. **Non-Destructive Auto-Replacement**: Only streams with genuine embed restrictions (YouTube error codes 100, 101, 150) that fail *before* playback begins are replaced. No working stream is ever discarded due to ad-blockers or transient network hiccups.
 5. **Shorts / Reels Loop Detection**: Endlessly looping vertical shorts (< 60s) are detected when reaching completion (`curr >= dur - 1.2s`) or looping back to zero (`curr < 2.0s` after playing 80%), auto-advancing to the next stream.

@@ -11,6 +11,10 @@
 ![Typography](https://img.shields.io/badge/Typography-IBM%20Plex%20Sans-blue.svg)
 ![Keyboard](https://img.shields.io/badge/Keyboard-AZERTY%20%26%20QWERTY-green.svg)
 
+<p align="center">
+  <img src="screenshot.jpg" alt="MULTIVIEW PRO Interface" width="100%">
+</p>
+
 ---
 
 ## ⚡ Key Features & Recent Enhancements
@@ -21,10 +25,10 @@
    - **24/7 Live Stream Protection (`isLive`):** Continuous live news channels never end and never trigger auto-advance, running uninterrupted.
    - **Main Stream Immunity & Ad-Block Tolerance:** Once playback starts, ad-blocker script blocks (uBlock, Brave) can never discard the video. Stale blocked IDs in local storage are automatically cleared on startup.
 
-2. **Full Twitch Integration & Complete Removal of Dailymotion & HLS:**
+2. **Native Twitch 24/7 Engine & Verified Streams:**
    - **100% Functional Twitch Embeds:** Automatic dynamic configuration of Twitch's `parent` parameter (`window.location.hostname`, `localhost`, `127.0.0.1`), eliminating black screens.
    - **24/7 Twitch Streams Across All Categories:** Top live streams for News & Politics (**Samuel Étienne**, **Jean Massiet**, **HasanAbi**, **The Majority Report**), Tech (**Monstercat**), Space (**NASA TV Live**), Gaming & Esports (**OTP LoL**, **Solary**, **Kamet0**, **ESL CS**), and Music (**Lofi Girl Live**).
-   - **Complete Removal of Dailymotion & HLS:** Removed completely from types, UI filters, background catalogs, and injection modals.
+   - **Dual-Platform Filtering:** Dedicated view tabs (`ALL`, `YOUTUBE`, `TWITCH`) with automatic category backfilling to keep all screens populated.
 
 3. **Instant Startup with No Blocking Control Overlay:**
    - Videos start immediately with native playback.
