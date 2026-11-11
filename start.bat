@@ -1,7 +1,7 @@
 @echo off
-title BABYLON TACTICAL MULTIVIEW
+title MULTILIVE // STUDIO MULTI-FLUX
 echo ==========================================================
-echo   BABYLON TACTICAL MULTIVIEW // LAUNCHER WINDOWS
+echo   MULTILIVE // LAUNCHER WINDOWS
 echo ==========================================================
 
 where node >nul 2>nul

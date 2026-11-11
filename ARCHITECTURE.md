@@ -1,108 +1,129 @@
-# 📐 ARCHITECTURE TECHNIQUE // BABYLON MULTILIVE (YOUTUBE & TWITCH)
+# SYSTEM ARCHITECTURE • MULTIVIEW PRO
 
-> Document de référence de l'architecture logicielle, des protocoles de communication et du moteur hybride **YouTube Live & Twitch** de l'application **Babylon Multilive**.
-
----
-
-## 1. Vue d'Ensemble & Principes Directeurs
-
-1. **Affichage Tactique Haute Précision (Crisp Clear OSD)** : Interface sombre à haute lisibilité sans filtre CRT dégradant, avec cadre 100vw / 100vh sans ascenseur global.
-2. **Moteur Hybride Multi-Plateforme (YouTube & Twitch)** :
-   - Support natif des embeds **YouTube IFrame API** et **Twitch Interactive Player**.
-   - Sélecteur de plateforme à la volée (`TOUS`, `YOUTUBE`, `TWITCH`) sans interruption de lecture.
-3. **Hot-Swap sans Rechargement de DOM** : Permuter un flux secondaire vers le Hero s'effectue sans détruire ni reconstruire les éléments DOM des autres lecteurs.
-4. **Sécurité Audio (Audio Safety)** : Seul le flux Master Focus émet du son ; tous les lecteurs secondaires restent strictement en silencieux (`muted`).
-5. **Résilience & Disponibilité France 🇫🇷** : Matrice de repli permanente basée sur des flux 100% compatibles et libres de droits d'intégration en France (France 24, OTP LoL, Solary, SpaceX Starbase, Lofi Girl, ARTE).
+This document outlines the complete architectural design, technology stack, data lifecycle, non-destructive synchronization mechanisms, and real-time self-healing protocols of **Multiview Pro**.
 
 ---
 
-## 2. Diagramme d'Architecture des Composants
+## 1. Overview & Core Principles
 
-```mermaid
-graph TD
-    subgraph UI_Shell [UI Shell - Next.js App Router]
-        Layout["RootLayout (app/layout.tsx)<br/>- Global Dark Canvas"]
-        Page["BabylonMultiviewPage (app/page.tsx)<br/>- Hotkey Listener<br/>- Platform Switcher (All / YT / Twitch)"]
-        Header["Header & Ticker<br/>- Dual Platform Ticker<br/>- Layout Selector<br/>- Master Audio Slider"]
-        Sidebar["Left Sidebar<br/>- Category Selector (World, Conflict, Tech, Gaming, Space)"]
-        Grid["Observation Grid (1+3 / Quad / Hero)"]
-        Filmstrip["Bottom Filmstrip<br/>- YouTube & Twitch Thumbnails<br/>- Quick Promotion"]
-        Modal["Custom Target Ingest Modal<br/>- Auto-detection YouTube & Twitch"]
-    end
-
-    subgraph State_Management [Bus d'Événements Zustand]
-        Store["useMultiviewStore (store/useMultiviewStore.ts)<br/>- activeCategory<br/>- activePlatform (all / youtube / twitch)<br/>- focusedStreamId<br/>- secondaryStreamIds (3 items)<br/>- tapeStreamIds<br/>- volume & isMuted<br/>- layoutMode"]
-    end
-
-    subgraph Video_Players [Composants Lecteurs Tactiques Multi-Plateforme]
-        FocusPlayer["TacticalPlayer (Focus / Master)<br/>- YouTube or Twitch Embed<br/>- Audio: Active / Unmuted<br/>- Key: stream.id"]
-        SecPlayer1["TacticalPlayer (Monitor 01)<br/>- Audio: Muted<br/>- Key: stream.id"]
-        SecPlayer2["TacticalPlayer (Monitor 02)<br/>- Audio: Muted<br/>- Key: stream.id"]
-        SecPlayer3["TacticalPlayer (Monitor 03)<br/>- Audio: Muted<br/>- Key: stream.id"]
-    end
-
-    Layout --> Page
-    Page --> Header
-    Page --> Sidebar
-    Page --> Grid
-    Page --> Filmstrip
-    Page --> Modal
-
-    Grid --> FocusPlayer
-    Grid --> SecPlayer1
-    Grid --> SecPlayer2
-    Grid --> SecPlayer3
-
-    Page <-->|Actions & Selectors| Store
-    FocusPlayer <-->|Audio & Volume Sync| Store
-    SecPlayer1 -->|promoteToFocus| Store
-    SecPlayer2 -->|promoteToFocus| Store
-    SecPlayer3 -->|promoteToFocus| Store
-    Filmstrip -->|promoteToFocus| Store
-    Modal -->|addCustomStream| Store
+```
++-----------------------------------------------------------------------------------+
+|                        TOP TICKER (Continuous Rolling 1h Dispatch)                |
++-----------------------------------+-----------------------------------------------+
+| NAVIGATION (9 THEMATIC SECTORS)   |              OBSERVATION MATRIX               |
+| - World News                      |  +--------------------+  +------------------+ |
+| - Defense & Geopolitics           |  | MONITOR 01 (Sub)   |  |                  | |
+| - Economy & Markets               |  +--------------------+  |                  | |
+| - Tech & Innovation               |  | MONITOR 02 (Sub)   |  |  MASTER          | |
+| - Space & Science                 |  +--------------------+  |  FOCUS           | |
+| - Culture & Documentaries         |  | MONITOR 03 (Sub)   |  |  (Primary)       | |
+| - Gaming & Esports                |  +--------------------+  |                  | |
+| - Music & Live Sessions           |                          +------------------+ |
+| - Sports & Competitions           |                                               |
+| - Platform & Country Filters      |                                               |
+| - Bookmarks & Watch History       |                                               |
++-----------------------------------+-----------------------------------------------+
+| BOTTOM FILMSTRIP (16:9 Thumbnails, infinite marquee, hover-to-pause & search)     |
++-----------------------------------------------------------------------------------+
 ```
 
----
-
-## 3. Protocoles d'Intégration Vidéo : YouTube & Twitch
-
-### A. Intégration YouTube IFrame API
-- **URL :** `https://www.youtube.com/embed/{videoId}?enablejsapi=1&autoplay=1&mute={0|1}&controls={0|1}&origin={origin}`
-- **Contrôle via `postMessage` :**
-  - Secondaires : `setPlaybackQuality('tiny')` et `mute`.
-  - Focus : `setPlaybackQuality('highres')`, `unMute`, `setVolume(volume)`.
-
-### B. Intégration Twitch Interactive Player
-- **URL :** `https://player.twitch.tv/?channel={channel}&parent={hostname}&parent=localhost&parent=127.0.0.1&autoplay=true&muted={true|false}&controls={true|false}`
-- **Gestion des parents :** Le paramètre `parent` est dynamiquement dérivé de `window.location.hostname` (avec fallback sur `localhost` et `127.0.0.1`) pour garantir un affichage sans blocage de sécurité Twitch CSP.
-
----
-
-## 4. Algorithme de Hot-Swap sans Rechargement de DOM
-
-Lorsque l'opérateur clique sur un moniteur passif :
-1. Le composant `TacticalPlayer` conserve son identifiant unique comme clé React (`key={stream.id}`).
-2. React procède à une réconciliation fine sans reconstruire les autres composants enfants dont les clés n'ont pas changé.
-3. Les flux secondaires non concernés par la permutation poursuivent leur lecture continue en temps réel.
-4. L'élément secondaire sortant est préservé dans la file `tapeStreamIds` du bandeau inférieur.
+### Core Principles:
+1. **Global Zero-Scroll Layout**: The application strictly fits within `100vw` and `100vh`, providing a multi-monitor broadcast control room experience without parasitic scrollbars.
+2. **Optimized Dual-Platform Support**: Targeted, high-performance integration of **YouTube** and **Twitch** (with automatic dynamic `parent=...` parameter configuration for Twitch across any hostname, and complete elimination of legacy Dailymotion and raw HLS).
+3. **Once-Verified Persistent Cache**: Once a stream is verified or played successfully, its status is recorded in persistent local storage (`multiview_verified_ids`). It starts instantly without blocking control overlays.
+4. **Non-Destructive Auto-Replacement**: Only streams with genuine embed restrictions (YouTube error codes 100, 101, 150) that fail *before* playback begins are replaced. No working stream is ever discarded due to ad-blockers or transient network hiccups.
+5. **Shorts / Reels Loop Detection**: Endlessly looping vertical shorts (< 60s) are detected when reaching completion (`curr >= dur - 1.2s`) or looping back to zero (`curr < 2.0s` after playing 80%), auto-advancing to the next stream.
+6. **Instant Country & Regional Switching**: Clicking a country tab (`setCountry`) immediately updates the active focus and secondary viewports to broadcast that country's top streams (France, Israel, USA, UK, Germany, etc.).
+7. **Zero-Jump Background Sync**: During automatic 5-minute news refreshes, the video currently playing on the master focus monitor remains active and is never interrupted.
+8. **Real-Time Self-Healing**: Automated detection of restricted videos with immediate, seamless replacement from the tape queue without user interruption. Active and verified streams benefit from complete immunity against accidental removal.
+9. **Universal Keyboard Ergonomics**: Native support for AZERTY physical keys (`&`, `é`, `"`) and QWERTY (`1`, `2`, `3`), combined with generic navigation keys (<kbd>Arrow Right</kbd>, <kbd>Space</kbd>, <kbd>Tab</kbd>, <kbd>Arrows Up/Down</kbd>).
+10. **16:9 Uncropped Thumbnails & Hover-to-Pause**: The bottom filmstrip displays complete 16:9 previews with zero clipping, pausing marquee animation on mouse hover.
+11. **High-Legibility Typography & High-Res Favicon**: Powered by **IBM Plex Sans** and custom studio icons.
 
 ---
 
-## 5. Matrice des Flux Français & Internationaux
+## 2. Error Detection & Secure Self-Healing Protocol
 
-| Catégorie | Plateforme | Chaîne / Identifiant | Description |
-| :---: | :---: | :--- | :--- |
-| **World** | YouTube | `h3MuIUNCCzI` | France 24 Français en Direct 24/7 |
-| **World** | Twitch | `artefr` | ARTE France en Direct (Culture & Docs) |
-| **World** | YouTube | `w_Ma8oQLmSM` | EarthCam Times Square NYC 4K |
-| **Conflict** | YouTube | `h3MuIUNCCzI` | France 24 - Crises & Géopolitique |
-| **Conflict** | YouTube | `9M02Pnctz_U` | Sky News Live - Veille Stratégique |
-| **Conflict** | Twitch | `eslcs_fr` | ESL CS France - Tournois & Opérations |
-| **Tech** | YouTube | `jfKfPfyJRdk` | Lofi Girl France (Lyon) - Code & Chill Radio |
-| **Tech** | YouTube | `4xDzrJKXOOY` | Synthwave Cyber Radio 24/7 |
-| **Tech** | Twitch | `monstercat` | Monstercat EDM & Tech Waves |
-| **Gaming** | Twitch | `otplol_` | OTP LoL - League of Legends France |
-| **Gaming** | Twitch | `solary` | Solary Direct 24/7 Multi-Gaming France |
-| **Gaming** | Twitch | `kamet0` | Karmine Corp / Kameto en Direct |
-| **Space** | YouTube | `mhJRzQsLZGg` | Starbase Boca Chica Live - SpaceX Starship |
-| **Space** | Twitch | `nasa` | NASA TV Live - Télémétrie Orbitale ISS |
+```mermaid
+flowchart TD
+    A[StreamPlayer Component] -->|Strict IFrame Isolation: event.source === contentWindow| B(Message Filter)
+    B -->|Codes 100/101/150 BEFORE playback starts only| C[useMultiviewStore.removeUnavailableStream]
+    C --> D{Stream in Focus or Already Verified?}
+    D -->|Yes : Total Immunity| E[Preserve and Continue Playing]
+    D -->|No : Secondary replacement| F[Replace secondary monitor via queue tape]
+```
+
+In [`src/components/StreamPlayer.tsx`](file:///home/karl/git/multilive/src/components/StreamPlayer.tsx) and [`src/store/useMultiviewStore.ts`](file:///home/karl/git/multilive/src/store/useMultiviewStore.ts):
+1. **Strict IFrame Isolation (`event.source === iframe.contentWindow`)**: Each player listens exclusively to postMessages emitted by its own iframe. Secondary monitor events or errors can never leak into the master focus player.
+2. **Ad-Blocker False Positive Protection**: Only fatal YouTube embed codes (100, 101, 150) arriving **before** playback begins are treated as unplayable. Once a stream has started (`hasActuallyStartedRef === true`), ad-blocker script blocks (such as uBlock Origin or Brave Shields blocking telemetry/ad URLs) can never discard the video.
+3. **Master Focus Immunity**: An active stream on the primary focus viewport is protected from accidental deletion.
+
+---
+
+## 3. Genuine Video Completion & Queue Conveyor Belt
+
+To prevent premature cutoffs:
+1. **Absolute Protection for 24/7 Live Streams (`isLive === true`)**: Continuous live news streams never end and never trigger auto-advance, running uninterrupted.
+2. **Genuine VOD Completion**:
+   ```typescript
+   const isGenuineEnd =
+     hasActuallyStartedRef.current &&
+     dur > 10 &&
+     played >= dur - 3.5;
+   ```
+   Auto-advance triggers only when playback has genuinely reached within 3.5 seconds of the video's total duration, preventing pre-roll ads (at 15 seconds) from terminating long videos.
+3. **Short / Reel Format (duration <= 60s only)**: Loop detection (`played >= dur * 0.8 && curr < 2.0`) is strictly scoped to short videos to prevent looping without affecting standard long videos.
+4. **Queue Conveyor Belt Rotation (`advanceToNextStream`)**:
+   - The first secondary monitor moves to master focus.
+   - The finished video is appended to the end of the filmstrip tape to prevent immediate re-triggering.
+   - The freed secondary monitor slot is filled by the next stream from the tape queue.
+
+---
+
+## 4. Dual-Platform Data Pipeline (YouTube & Twitch)
+
+```mermaid
+flowchart LR
+    subgraph Sources
+        Y[YouTube Atom RSS Feeds]
+        T[Twitch 24/7 Live Streams]
+    end
+
+    subgraph API Route [/api/streams]
+        P[Category & Country Filter]
+        C[5-Minute Memory Cache]
+        M[Verified Backup Matrix]
+    end
+
+    subgraph Frontend Studio
+        Z[Zustand Store with Zero-Jump Sync]
+        V[Universal StreamPlayer]
+    end
+
+    Y --> P
+    T --> P
+    P --> C
+    C --> M
+    M --> Z
+    Z --> V
+```
+
+1. **YouTube**: Aggregates official XML Atom feeds from 20+ verified international news and media organizations without requiring an API key.
+2. **Twitch**: Direct IFrame Player integration with automatic dynamic parent parameter configuration (`localhost`, local IP, or active domain) and verified 24/7 live channels across all thematic sectors (news, political debates, tech, space, esports, music, sports).
+
+---
+
+## 5. Keyboard Navigation & AZERTY/QWERTY Ergonomics
+
+The global keyboard listener in [`src/app/page.tsx`](file:///home/karl/git/multilive/src/app/page.tsx) handles physical key codes independently of keyboard layout:
+- **Physical Keys 1, 2, 3**: `e.code === 'Digit1'` (mapping to `&` on AZERTY, `1` on QWERTY), `Digit2` (`é`), `Digit3` (`"`).
+- **Generic Navigation**: <kbd>Arrow Right ➡</kbd> or <kbd>Space</kbd> or <kbd>K</kbd> for next stream, <kbd>Tab</kbd> / <kbd>Arrows Up/Down</kbd> to cycle monitors.
+- **Studio Shortcuts**:
+  - <kbd>M</kbd>: Mute / Unmute audio.
+  - <kbd>R</kbd>: Force immediate stream refresh.
+  - <kbd>P</kbd>: Pause or resume the 5-minute auto-sync timer.
+  - <kbd>N</kbd>: Toggle auto-advance on/off.
+  - <kbd>Z</kbd>: Zen / Cinema borderless fullscreen mode.
+  - <kbd>H</kbd>: Watch history drawer.
+  - <kbd>S</kbd>: Toggle filmstrip marquee scroll vs. static view.
+  - <kbd>L</kbd>: Toggle display layouts (`1+3 Asymmetric`, `Quad 2x2`, `Hero`).

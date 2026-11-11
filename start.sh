@@ -2,7 +2,7 @@
 set -e
 
 echo "=========================================================="
-echo "  BABYLON TACTICAL MULTIVIEW // LAUNCHER                   "
+echo "  MULTILIVE // STUDIO MULTI-FLUX LAUNCHER                 "
 echo "=========================================================="
 
 # Automatically switch to Node >= 20 via nvm if available
@@ -39,6 +39,6 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-echo "[*] Démarrage du serveur tactique sur http://localhost:3000 ..."
+echo "[*] Démarrage du serveur sur http://localhost:3000 ..."
 echo "[*] Appuyez sur Ctrl+C pour arrêter le serveur à tout moment."
 npm run dev

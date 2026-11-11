@@ -2,29 +2,41 @@
 
 :root {
   --background: #0a0a0c;
-  --foreground: #e4e4e7;
+  --foreground: #f4f4f5;
+  --font-ibm-plex: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 html {
   background-color: #0a0a0c !important;
-  color: #e4e4e7 !important;
+  color: #f4f4f5 !important;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
   margin: 0;
   padding: 0;
+  font-family: var(--font-ibm-plex) !important;
 }
 
 body {
   background-color: #0a0a0c !important;
-  color: #e4e4e7 !important;
+  color: #f4f4f5 !important;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+  font-family: var(--font-ibm-plex) !important;
   margin: 0;
   padding: 0;
   user-select: none;
+  letter-spacing: 0.01em;
+}
+
+*, *::before, *::after {
+  font-family: var(--font-ibm-plex);
+}
+
+/* High-contrast text shadow utility for video overlays */
+.text-readable {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
 }
 
 /* Ticker Animation */
@@ -47,16 +59,38 @@ body {
   animation-play-state: paused;
 }
 
-/* Tactical Glow Utilities */
-.tactical-glow-red {
+/* Filmstrip Infinite Horizontal Marquee */
+@keyframes filmstrip-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-filmstrip-marquee {
+  display: flex;
+  width: max-content;
+  animation: filmstrip-marquee 50s linear infinite;
+  will-change: transform;
+}
+
+.animate-filmstrip-marquee:hover,
+.filmstrip-paused {
+  animation-play-state: paused !important;
+}
+
+/* Neon Glow Utilities */
+.glow-red {
   box-shadow: 0 0 15px rgba(220, 38, 38, 0.35);
 }
 
-.tactical-glow-amber {
+.glow-amber {
   box-shadow: 0 0 15px rgba(245, 158, 11, 0.3);
 }
 
-.tactical-glow-purple {
+.glow-purple {
   box-shadow: 0 0 15px rgba(168, 85, 247, 0.35);
 }
 
@@ -77,4 +111,17 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #dc2626;
+}
+
+/* Hide Next.js Development Overlay & Watermark */
+nextjs-portal,
+[data-nextjs-toast],
+[data-nextjs-dev-tools-button],
+div[data-nextjs-router-announcer],
+#nextjs-dev-tools,
+div[data-nextjs-dialog-overlay] {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
 }
